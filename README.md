@@ -27,7 +27,8 @@ conda activate cos487-final
 
 The files come from the [ARQMath Drive folder](https://drive.google.com/drive/folders/1ZPKIWDnhMGRaPNVLi1reQxZWTfH2R4u3). Collection XML files go in `data/`. Topics and qrels go in `data/topics/` and `data/qrels/`.
 
-Then run the experiment. `bin/run.sh` cleans the posts, builds every representation, indexes them, and evaluates on the 2022 topics. BM25 uses k1 = 1.2 and b = 0.75 for every representation. Pass a step name to run only that step.
+Then run the experiment. `bin/run.sh` cleans the posts, builds every representation, indexes them, and evaluates on the 2022 topics.
+Pass a step name to run only that step.
 
 ```bash
 bin/run.sh
