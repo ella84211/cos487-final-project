@@ -27,10 +27,12 @@ conda activate cos487-final
 
 The files come from the [ARQMath Drive folder](https://drive.google.com/drive/folders/1ZPKIWDnhMGRaPNVLi1reQxZWTfH2R4u3). Collection XML files go in `data/`. Topics and qrels go in `data/topics/` and `data/qrels/`.
 
-Then clean the data. This splits every answer and topic into text and formulas, and writes them to `data/clean/` for the preprocessing approaches. It takes about 3 minutes and about 7 GB of memory.
+Then run the experiment. `bin/run.sh` cleans the posts, builds every representation, indexes them, and evaluates on the 2022 topics.
+Pass a step name to run only that step.
 
 ```bash
-python -m src.preprocessing.clean
+bin/run.sh
+bin/run.sh clean latex2eng
 ```
 
 See [`src/preprocessing/README.md`](src/preprocessing/README.md) for the preprocessing approaches, [`src/README.md`](src/README.md) for the shared utilities, and [`src/retrieval/README.md`](src/retrieval/README.md) for the indexing and retrieval models.
