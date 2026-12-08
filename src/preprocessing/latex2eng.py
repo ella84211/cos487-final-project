@@ -3,7 +3,8 @@ Translate the LaTeX formulas in answers and topics into English, by PyDetex or b
 
 Each run writes ``{id: english}`` JSON. The English is the translations of that
 document's formulas, in order. Indexing appends the file with ``src.utils.load``.
-A formula with no usable translation is stored as its original ``$latex$``.
+A formula with no usable translation is omitted. Dollar-delimited formulas are
+removed from the saved text.
 Given a single string, each function returns that string's translation and writes nothing.
 A Gemma run keeps document ids already in its output file and continues after them.
 ``--force_restart`` translates those documents again.
@@ -19,6 +20,7 @@ Example usage:
 
 import argparse
 import json
+import re
 from functools import cache
 from pathlib import Path
 
@@ -35,6 +37,9 @@ TRANSLATIONS_DETEX = TRANSLATION_DIR / "by_detex.json"
 TRANSLATIONS_LLM = TRANSLATION_DIR / "by_llm.json"
 TRANSLATIONS_DETEX_TOPICS = TRANSLATION_DIR / "by_detex_topics.json"
 TRANSLATIONS_LLM_TOPICS = TRANSLATION_DIR / "by_llm_topics.json"
+
+# A ``$...$`` or ``$$...$$`` span. An escaped dollar does not open or close one.
+_DOLLAR_PAIR = re.compile(r"(?<!\\)(\$\$?+)(.*?)(?<!\\)\1", re.DOTALL)
 
 SYSTEM_PROMPT = (
     "You are a skilled mathematician. Translate the LaTeX formula into natural language. "
@@ -53,7 +58,8 @@ def by_detex(source: str | Path | list, out: str | Path = TRANSLATIONS_DETEX) ->
     Given a cleaned ``.jsonl`` file or a list of them, writes ``out`` and returns that dictionary.
     Given a string, returns its translation: a bare formula like ``\\frac{1}{2}``,
     or text with ``$``-delimited formulas like an LLM reply. A string PyDetex
-    cannot translate is returned unchanged.
+    cannot translate is returned unchanged. In a cleaned file, a formula PyDetex
+    cannot render is omitted.
     """
     if isinstance(source, list) or _is_file(source):
         return _save(lambda latex: _detex(f"${latex}$"), source, Path(out))
@@ -67,7 +73,8 @@ def by_llm(source: str | Path | list, out: str | Path = TRANSLATIONS_LLM, batch_
     A document id already in ``out`` is kept and not translated again.
     With ``force_restart``, every document is translated again.
     Given one LaTeX formula, returns its translation, or the formula unchanged
-    when there is none. The model loads on the first call and stays loaded.
+    when there is none. In a cleaned file, a formula with no usable translation
+    is omitted. The model loads on the first call and stays loaded.
     """
     if isinstance(source, list) or _is_file(source):
         return _save(_llm, source, Path(out), translate_batch=_llm_many, batch_size=batch_size, force_restart=force_restart)
@@ -161,8 +168,9 @@ def _save(translate, source: str | Path | list, out: Path, translate_batch=None,
                     parts = []
                     for formula in formulas:
                         english = translate(formula["latex"])
-                        parts.append(english.strip() if english and english.strip() else f"${formula['latex']}$")
-                    results[doc_id] = " ".join(parts)
+                        if english and english.strip():
+                            parts.append(english.strip())
+                    results[doc_id] = drop_dollar_formulas(" ".join(parts))
         _write(results, out)
         print(f"Results saved to {out}.")
         return results
@@ -194,8 +202,9 @@ def _save_batched(translate_batch, source: str | Path | list, out: Path, batch_s
         parts = []
         for latex in latexes:
             english = cache.get(latex)
-            parts.append(english.strip() if english and english.strip() else f"${latex}$")
-        return " ".join(parts)
+            if english and english.strip():
+                parts.append(english.strip())
+        return drop_dollar_formulas(" ".join(parts))
 
     def flush():
         if pending:
@@ -262,6 +271,18 @@ def _write(results: dict, out: Path) -> None:
     with open(tmp, "w", encoding="utf-8") as file:
         json.dump(results, file, indent=2, ensure_ascii=False)
     tmp.replace(out)
+
+
+def drop_dollar_formulas(text: str) -> str:
+    """Remove ``$...$`` and ``$$...$$`` spans and collapse whitespace."""
+    if "$" not in text:
+        return text
+    cleaned = text
+    while True:
+        cleaned, removed = _DOLLAR_PAIR.subn(" ", cleaned)
+        if removed == 0:
+            break
+    return " ".join(cleaned.split())
 
 
 def _detex(text: str) -> str | None:

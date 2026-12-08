@@ -34,11 +34,11 @@ half = latex2eng.by_detex(r"\frac{1}{2}")        # "½", writes nothing
 
 ### `by_detex(source, out=...)`
 
-Translates with PyDetex. A cleaned `.jsonl` file, or a list of them, is saved to `out` as `{id: english}` and returned. A string is translated and not saved. A formula with no translation is stored as `$latex$`.
+Translates with PyDetex. A cleaned `.jsonl` file, or a list of them, is saved to `out` as `{id: english}` and returned. A string is translated and not saved. A formula PyDetex cannot render is omitted from a cleaned file. A string it cannot translate is returned unchanged.
 
 ### `by_llm(source, out=...)`
 
-Same as `by_detex`, with Gemma. The model loads on the first call and stays loaded. A document id already in the output file is kept, so stopping a run and starting it again continues from the last saved document. Pass `--force_restart` with `--llm` to translate every document again.
+Translates with Gemma. A formula with no usable translation, including one longer than 1,000 characters or an empty reply, is omitted. Dollar-delimited formulas are removed from the saved text. The model loads on the first call and stays loaded. A document id already in the output file is kept, so stopping a run and starting it again continues from the last saved document. Pass `--force_restart` with `--llm` to translate every document again.
 
 ## latex2sem
 
