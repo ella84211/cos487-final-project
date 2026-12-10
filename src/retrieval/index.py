@@ -15,7 +15,9 @@ Example usage:
     python -m src.retrieval.index --force --approaches by_detex without_context with_latex
 
 The following functions load and use the indexes:
-    load_index(preprocessing: str) -> dict                          # Loads the inverted index for the specified preprocessing approach.
+    build(preprocessing)                                            # Builds one inverted index.
+    load(preprocessing) -> dict                                     # Loads one inverted index. A different option drops the previous one first.
+    release()                                                       # Drops the loaded index and returns its memory.
     get_term_frequency(index: dict, term: str) -> dict              # Returns the term frequency for the specified term across all documents.
     get_document_length(index: dict, docid: str) -> int | None      # Returns the length of the specified document, or None if the document is not found.
     get_num_documents(index: dict) -> int                           # Returns the total number of documents in the index.
@@ -23,6 +25,8 @@ The following functions load and use the indexes:
 """
 
 
+import ctypes
+import gc
 import json
 import os
 import argparse
@@ -34,7 +38,8 @@ from tqdm import tqdm
 from nltk.corpus import stopwords
 
 from src.preprocessing.baseline import with_latex, without_latex
-from src.utils import CLEANED_ANSWERS, DATA_DIR, TRANSLATION_DIR, INDEX_DIR, INDEX_MAP, load
+from src import utils
+from src.utils import CLEANED_ANSWERS, TRANSLATION_DIR, INDEX_DIR, INDEX_MAP
 
 TRANSLATION_MAP = {
     "by_detex": TRANSLATION_DIR / "by_detex.json",
@@ -78,10 +83,10 @@ def split_words(text: str) -> list[str]:
     ]
 
 
-def build_index(preprocessing: str, force_rebuild: bool=False):
-    """Builds an inverted index for the given preprocessing option."""
+def build(preprocessing: str, force_rebuild: bool=False):
+    """Build an inverted index for one preprocessing option."""
     if preprocessing not in INDEX_MAP:
-        raise ValueError(f"Invalid preprocessing option: {preprocessing}. Must be one of {list(translation_map.keys())}")
+        raise ValueError(f"Invalid preprocessing option: {preprocessing}. Must be one of {list(TRANSLATION_MAP.keys())}")
     index_path = INDEX_MAP[preprocessing]
     if os.path.exists(index_path) and not force_rebuild:
         print(f"Index file {index_path} already exists. Skipping index build.")
@@ -100,7 +105,7 @@ def build_index(preprocessing: str, force_rebuild: bool=False):
         data = TRANSLATION_MAP[preprocessing](CLEANED_ANSWERS)
 
     else:
-        data = load(translations=TRANSLATION_MAP[preprocessing])
+        data = utils.load(translations=TRANSLATION_MAP[preprocessing])
 
     for docid, text in tqdm(data.items(), desc=f"Building {preprocessing} index"):
         words = split_words(text)
@@ -123,18 +128,46 @@ def build_index(preprocessing: str, force_rebuild: bool=False):
     print(f"Time taken: {(time.time() - start) / 60:.2f} minutes\n")
 
 
-def load_index(preprocessing: str) -> dict:
-    """Loads the inverted index for the given preprocessing option from the INDEX_DIR directory."""
+# One index at a time. BM25 and TF-IDF share it, and the previous one is
+# released before a different representation is read.
+_loaded_name: str | None = None
+_loaded_index: dict | None = None
+
+
+def release() -> None:
+    """Drop the loaded index and return its memory to the OS."""
+    global _loaded_name, _loaded_index
+    _loaded_name = None
+    _loaded_index = None
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except OSError:
+        pass
+
+
+def load(preprocessing: str) -> dict:
+    """Load the inverted index for one preprocessing option.
+
+    The most recently loaded index stays in memory so repeated queries reuse it.
+    Asking for a different option drops that index before the next file is read.
+    """
+    global _loaded_name, _loaded_index
+    if preprocessing == _loaded_name and _loaded_index is not None:
+        return _loaded_index
     if preprocessing not in INDEX_MAP:
         raise ValueError(f"Invalid preprocessing option: {preprocessing}. Must be one of {list(TRANSLATION_MAP.keys())}")
     index_path = INDEX_MAP[preprocessing]
     if not os.path.exists(index_path):
         raise FileNotFoundError(f"Index file {index_path} does not exist. Please build the index first.")
-    
+
+    release()
     print(f"Loading index for preprocessing option '{preprocessing}'...")
     with open(index_path, "r", encoding="utf-8") as file:
-        index = json.load(file)
-    return index
+        loaded = json.load(file)
+    _loaded_name = preprocessing
+    _loaded_index = loaded
+    return loaded
 
 
 def get_term_frequency(index: dict, term: str) -> dict:
@@ -181,7 +214,7 @@ def main():
     
     os.makedirs(INDEX_DIR, exist_ok=True)
     for preprocessing in args.approaches:
-        build_index(preprocessing, force_rebuild=args.force)
+        build(preprocessing, force_rebuild=args.force)
 
 
 if __name__ == "__main__":

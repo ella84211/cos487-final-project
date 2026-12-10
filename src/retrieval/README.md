@@ -10,9 +10,17 @@ python -m src.retrieval.index.py --index_dir data/indexes --approaches with_late
 python -m src.retrieval.index.py --force --index_dir data/indexes --approaches by_detex without_context with_latex
 ```
 
-### `load_index(preprocessing)`
+### `build(preprocessing)`
 
-Loads the inverted index for the specified preprocessing approach. Returns a dictionary representing the index.
+Builds the inverted index for one preprocessing approach.
+
+### `load(preprocessing)`
+
+Loads the inverted index for one preprocessing approach. Returns that index. Loading a different approach drops the previous index first.
+
+### `release()`
+
+Drops the loaded index and returns its memory.
 
 ### `get_term_frequency(index, term)`
 

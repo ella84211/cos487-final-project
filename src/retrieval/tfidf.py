@@ -5,10 +5,7 @@ Contains the retrieve() function, which retrieves documents for a given query us
 
 import math
 
-from src.retrieval.index import load_index, get_term_frequency, get_num_documents, split_words
-
-
-indexes = {}
+from src.retrieval import index
 
 
 def retrieve(query: str, preprocessing: str, k: int) -> dict:
@@ -25,17 +22,14 @@ def retrieve(query: str, preprocessing: str, k: int) -> dict:
         dict: A dictionary containing document IDs as keys with their scores as values
     """
 
-    global indexes
-    if preprocessing not in indexes:
-        indexes[preprocessing] = load_index(preprocessing)
-    index = indexes[preprocessing]
+    loaded = index.load(preprocessing)
 
     docs = {}
-    terms = split_words(query)
+    terms = index.split_words(query)
     for term in terms:
-        tf_map = get_term_frequency(index, term)
+        tf_map = index.get_term_frequency(loaded, term)
         docs_with_term = len(tf_map)
-        idf = math.log(get_num_documents(index) / docs_with_term) if docs_with_term > 0 else 0
+        idf = math.log(index.get_num_documents(loaded) / docs_with_term) if docs_with_term > 0 else 0
         for doc_id, count in tf_map.items():
             term_score = idf * count
             if doc_id not in docs:
