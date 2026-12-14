@@ -36,3 +36,31 @@ bin/run.sh clean latex2eng
 ```
 
 See [`src/preprocessing/README.md`](src/preprocessing/README.md) for the preprocessing approaches, [`src/README.md`](src/README.md) for the shared utilities, and [`src/retrieval/README.md`](src/retrieval/README.md) for the indexing and retrieval models.
+
+### Team Member Contributions
+
+#### Ella
+
+##### Code
+- BM25 & TF-IDF Retrieval
+- Neural Fine-tuning & Retrieval
+- Gemma Implementation
+- Semantic Representations `latex2sem.py`
+##### Paper
+- Abstract
+- Related Works
+- System Analyses 5 - 7
+- Conclusion
+
+#### Clayton
+
+##### Code
+- Data Cleaning
+- Grid-search
+- Linearizatiion & Spoken English Representations `latex2eng.py`
+- Bash Scripts
+##### Paper
+- Introduction
+- Methodology
+- Experimental Results
+- System Analyses 1 - 4
